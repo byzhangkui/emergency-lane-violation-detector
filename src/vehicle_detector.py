@@ -17,6 +17,10 @@ class Detection:
         self.confidence = confidence
         self.class_id = class_id
         self.track_id = track_id
+        # 车辆属性（由 VehicleAttributes 模块填充）
+        self.color: str = ""
+        self.plate: str = ""
+        self.brand: str = ""
 
     @property
     def center(self) -> tuple[int, int]:

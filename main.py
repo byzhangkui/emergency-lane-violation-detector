@@ -9,6 +9,8 @@ import cv2
 
 from src.event_recorder import EventRecorder
 from src.lane_detector import LaneDetector
+from src.timestamp_ocr import TimestampOCR
+from src.vehicle_attributes import BrandClassifier, PlateRecognizer, recognize_color
 from src.vehicle_detector import VehicleDetector
 from src.violation_detector import ViolationDetector
 from src.visualizer import Visualizer
@@ -37,6 +39,9 @@ def process_video(video_path: str, config: dict, show: bool = True) -> None:
     lane_detector = LaneDetector(config)
     vehicle_detector = VehicleDetector(config)
     violation_detector = ViolationDetector(config)
+    plate_recognizer = PlateRecognizer(config)
+    brand_classifier = BrandClassifier(config)
+    timestamp_ocr = TimestampOCR(config)
     visualizer = Visualizer()
     recorder = EventRecorder(config)
 
@@ -58,32 +63,49 @@ def process_video(video_path: str, config: dict, show: bool = True) -> None:
 
         timestamp = frame_idx / fps
 
-        # 1. 检测应急车道区域
+        # 1. 提取视频 OSD 时间戳
+        video_ts = timestamp_ocr.extract(frame)
+
+        # 2. 检测应急车道区域
         emergency_zone = lane_detector.detect(frame)
 
-        # 2. 检测和跟踪车辆
+        # 3. 检测和跟踪车辆
         detections = vehicle_detector.detect_and_track(frame)
 
-        # 3. 判定违规
+        # 4. 识别车辆属性（颜色、车牌、品牌）
+        for det in detections:
+            x1, y1, x2, y2 = det.bbox
+            crop = frame[y1:y2, x1:x2]
+            det.color = recognize_color(crop)
+            det.plate = plate_recognizer.recognize(crop)
+            det.brand = brand_classifier.classify(crop, det.class_id)
+
+        # 5. 判定违规
         new_violations = violation_detector.update(
-            detections, emergency_zone, frame_idx, timestamp, frame
+            detections, emergency_zone, frame_idx, timestamp, frame,
+            video_timestamp=video_ts,
         )
 
-        # 4. 保存新违规截图
+        # 6. 保存新违规截图
         for event in new_violations:
             violation_count += 1
             screenshot_path = recorder.save_screenshot(event, violation_count)
             if screenshot_path:
+                plate_info = f" Plate:{event.vehicle_plate}" if event.vehicle_plate else ""
+                ts_info = f" @{event.video_timestamp}" if event.video_timestamp else ""
                 print(f"  [!] Violation #{violation_count}: "
-                      f"Track {event.track_id} at frame {event.start_frame} "
-                      f"({timestamp:.1f}s) -> {screenshot_path}")
+                      f"Track {event.track_id} "
+                      f"{event.vehicle_color} {event.vehicle_brand}"
+                      f"{plate_info}{ts_info} "
+                      f"frame {event.start_frame} -> {screenshot_path}")
 
-        # 5. 可视化
+        # 7. 可视化
         stats = {
             "frame_idx": frame_idx,
             "vehicle_count": len(detections),
             "total_violations": violation_count,
             "active_violations": len(violation_detector.active_violation_ids),
+            "video_timestamp": video_ts,
         }
         vis_frame = visualizer.draw(
             frame, detections, emergency_zone,

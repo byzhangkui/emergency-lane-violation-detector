@@ -18,6 +18,12 @@ class ViolationEvent:
     end_time: float | None = None
     screenshot: np.ndarray | None = field(default=None, repr=False)
     bbox_at_start: tuple[int, int, int, int] | None = None
+    # 车辆属性
+    vehicle_color: str = ""
+    vehicle_plate: str = ""
+    vehicle_brand: str = ""
+    # 视频 OSD 时间戳
+    video_timestamp: str = ""
 
     @property
     def is_active(self) -> bool:
@@ -49,6 +55,7 @@ class ViolationDetector:
         frame_idx: int,
         timestamp: float,
         frame: np.ndarray,
+        video_timestamp: str = "",
     ) -> list[ViolationEvent]:
         """每帧调用一次，更新违规状态。返回当前帧新触发的违规事件列表。"""
         if emergency_zone is None:
@@ -79,6 +86,10 @@ class ViolationDetector:
                         start_time=timestamp,
                         screenshot=frame.copy(),
                         bbox_at_start=det.bbox,
+                        vehicle_color=det.color,
+                        vehicle_plate=det.plate,
+                        vehicle_brand=det.brand,
+                        video_timestamp=video_timestamp,
                     )
                     self._active_violations[det.track_id] = event
                     new_violations.append(event)

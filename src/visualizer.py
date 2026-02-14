@@ -59,10 +59,27 @@ class Visualizer:
         if is_violation:
             label += " [VIOLATION]"
 
-        (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-        cv2.rectangle(frame, (x1, y1 - th - 8), (x1 + tw + 4, y1), color, -1)
-        cv2.putText(frame, label, (x1 + 2, y1 - 4),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, self.TEXT_COLOR, 1)
+        # 构建多行标签：主标签 + 车辆属性
+        lines = [label]
+        attr_parts = []
+        if det.color:
+            attr_parts.append(det.color)
+        if det.brand:
+            attr_parts.append(det.brand)
+        if attr_parts:
+            lines.append(" | ".join(attr_parts))
+        if det.plate:
+            lines.append(det.plate)
+
+        # 从 bbox 上方开始向上绘制各行
+        line_y = y1
+        for i, line_text in enumerate(reversed(lines)):
+            (tw, th), _ = cv2.getTextSize(line_text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+            cv2.rectangle(frame, (x1, line_y - th - 8), (x1 + tw + 4, line_y),
+                          color, -1)
+            cv2.putText(frame, line_text, (x1 + 2, line_y - 4),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, self.TEXT_COLOR, 1)
+            line_y -= th + 10
 
     def _draw_stats(self, frame: np.ndarray, stats: dict) -> None:
         h, w = frame.shape[:2]
@@ -72,6 +89,9 @@ class Visualizer:
             f"Violations: {stats.get('total_violations', 0)}",
             f"Active: {stats.get('active_violations', 0)}",
         ]
+        video_ts = stats.get("video_timestamp", "")
+        if video_ts:
+            lines.insert(0, f"Time: {video_ts}")
         y = 30
         for line in lines:
             (tw, th), _ = cv2.getTextSize(line, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)

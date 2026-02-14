@@ -37,15 +37,24 @@ class EventRecorder:
         if event.bbox_at_start:
             x1, y1, x2, y2 = event.bbox_at_start
             cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 0, 255), 3)
-            cv2.putText(
-                frame,
-                f"VIOLATION #{index} (ID:{event.track_id})",
-                (x1, y1 - 10),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.7,
-                (0, 0, 255),
-                2,
-            )
+
+            # 标注违规信息及车辆属性
+            info_lines = [f"VIOLATION #{index} (ID:{event.track_id})"]
+            if event.vehicle_color:
+                info_lines.append(f"Color: {event.vehicle_color}")
+            if event.vehicle_plate:
+                info_lines.append(f"Plate: {event.vehicle_plate}")
+            if event.vehicle_brand:
+                info_lines.append(f"Brand: {event.vehicle_brand}")
+            if event.video_timestamp:
+                info_lines.append(f"Time: {event.video_timestamp}")
+
+            for li, line in enumerate(info_lines):
+                cv2.putText(
+                    frame, line,
+                    (x1, y1 - 10 - li * 22),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2,
+                )
 
         cv2.imwrite(path, frame)
         return path
@@ -105,7 +114,8 @@ class EventRecorder:
         with open(csv_path, "w", newline="", encoding="utf-8") as csvfile:
             writer = csv.writer(csvfile)
             writer.writerow([
-                "序号", "追踪ID", "起始帧", "结束帧",
+                "序号", "追踪ID", "车辆颜色", "车牌号", "车辆品牌",
+                "视频时间", "起始帧", "结束帧",
                 "起始时间(s)", "结束时间(s)", "持续时间(s)",
             ])
 
@@ -117,6 +127,10 @@ class EventRecorder:
                 entry = {
                     "index": i,
                     "track_id": event.track_id,
+                    "vehicle_color": event.vehicle_color,
+                    "vehicle_plate": event.vehicle_plate,
+                    "vehicle_brand": event.vehicle_brand,
+                    "video_timestamp": event.video_timestamp,
                     "start_frame": event.start_frame,
                     "end_frame": event.end_frame,
                     "start_time": round(event.start_time, 2),
@@ -126,7 +140,10 @@ class EventRecorder:
                 report["violations"].append(entry)
 
                 writer.writerow([
-                    i, event.track_id, event.start_frame, event.end_frame,
+                    i, event.track_id,
+                    event.vehicle_color, event.vehicle_plate,
+                    event.vehicle_brand, event.video_timestamp,
+                    event.start_frame, event.end_frame,
                     round(event.start_time, 2),
                     round(event.end_time, 2) if event.end_time else "N/A",
                     duration if duration else "N/A",
