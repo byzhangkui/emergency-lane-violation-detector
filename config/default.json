@@ -1,0 +1,28 @@
+{
+    "model": {
+        "name": "yolov8n.pt",
+        "confidence_threshold": 0.5,
+        "vehicle_classes": [2, 3, 5, 7]
+    },
+    "lane": {
+        "emergency_lane_region": [],
+        "use_auto_detect": true,
+        "roi_y_start_ratio": 0.4,
+        "roi_y_end_ratio": 1.0,
+        "canny_low": 50,
+        "canny_high": 150,
+        "hough_threshold": 50,
+        "hough_min_line_length": 50,
+        "hough_max_line_gap": 150
+    },
+    "violation": {
+        "min_frames_in_lane": 15,
+        "iou_threshold": 0.3
+    },
+    "output": {
+        "output_dir": "output",
+        "save_clips": true,
+        "clip_padding_seconds": 3,
+        "save_screenshots": true
+    }
+}
